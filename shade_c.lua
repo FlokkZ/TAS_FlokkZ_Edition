@@ -20,6 +20,21 @@ local BALLY_VISIBLE = 0.065 -- how far the edge of the bally sticks out of the d
 
 local SAME_PLACE = 0.1
 
+local SHOW_HINT = true -- show the keys above the dummy you are aiming at
+
+-- // Everything that can be read in the game
+local TEXT = {
+	start = "Plus addon by #FFAAFFFlokkZ##: aim at a dummy in the editor, $$N ##= shade, $$N twice ##= crosswise, $$B ##= guide line.",
+	hint = {"#FF6464N #FFFFFFShade", "#FF6464N twice #FFFFFFShade crosswise", "#FF6464B #FFFFFFGuide line"},
+	lengthwise = "lengthwise",
+	crosswise = "crosswise",
+	shadePlaced = "Shade placed $$%s ##under the dummy!",
+	shadeExists = "There already is a $$%s ##shade here!",
+	ballyPlaced = "Bally placed as a $$guide line ##under the dummy!",
+	ballyExists = "There already is a $$bally ##here!",
+	tooFar = "The dummy is too far away!",
+}
+
 local pressTimer, pressedCar
 local swallowRelease = {}
 local pending = {} -- objects requested from the editor
@@ -42,7 +57,7 @@ end
 addEventHandler("onClientResourceStart", resourceRoot, function()
 	local settings = getTASData("settings")
 	if settings.startPrompt and settings.enableEditorMode and getResourceFromName("editor_main") then
-		prompt("Plus addon by #FFAAFFFlokkZ##: aim at a dummy in the editor, $$N ##= shade, $$B ##= guide line.")
+		prompt(TEXT.start)
 	end
 end)
 
@@ -85,6 +100,26 @@ local function findAimedDummy()
 	end
 	return best
 end
+
+-- // Hint above the dummy. Searching ten times a second is enough
+local hintDummy
+local hintCheckedAt = 0
+addEventHandler("onClientRender", root, function()
+	if not SHOW_HINT then return end
+	local now = getTickCount()
+	if now - hintCheckedAt > 100 then
+		hintCheckedAt = now
+		hintDummy = isMapping() and not isTyping() and findAimedDummy() or nil
+	end
+	if not isElement(hintDummy) then return end
+	local x, y = getScreenFromWorldPosition(getElementPosition(hintDummy))
+	if not x then return end
+	for i, line in ipairs(TEXT.hint) do
+		local top = y - 95 + (i - 1) * 15
+		dxDrawText((line:gsub("#%x%x%x%x%x%x", "")), x + 1, top + 1, x + 1, top + 1, 0xFF000000, 1, "default-bold", "center", "top")
+		dxDrawText(line, x, top, x, top, 0xFFFFFFFF, 1, "default-bold", "center", "top", false, false, false, true)
+	end
+end)
 
 -- // Rotation math, order is always "ZXY"
 local function axesFromRotation(rx, ry, rz)
@@ -207,22 +242,22 @@ end
 
 local function placeBally(car)
 	local place = getBallyPlacement(car)
-	if findObject(place) then return prompt("There already is a $$bally ##here!") end
+	if findObject(place) then return prompt(TEXT.ballyExists) end
 	createObjectInEditor(place)
-	prompt("Bally placed as a $$guide line ##under the dummy!")
+	prompt(TEXT.ballyPlaced)
 end
 
 local function placeShade(car, across)
 	if not isMapping() then return end
 	local place = getPlacement(car, across)
-	local direction = across and "crosswise" or "lengthwise"
+	local direction = across and TEXT.crosswise or TEXT.lengthwise
 
 	-- // One shade per dummy: one in the other direction gets replaced
 	local existing = findObject(place)
 	if existing then
 		local axis, long = getElementMatrix(existing)[1], place.longSide
 		if math.abs(axis[1] * long[1] + axis[2] * long[2] + axis[3] * long[3]) > 0.7 then
-			return prompt("There already is a $$"..direction.." ##shade here!")
+			return prompt(TEXT.shadeExists:format(direction))
 		end
 	else
 		existing = findObject(getPlacement(car, not across))
@@ -232,7 +267,7 @@ local function placeShade(car, across)
 	end
 
 	createObjectInEditor(place)
-	prompt("Shade placed $$"..direction.." ##under the dummy!")
+	prompt(TEXT.shadePlaced:format(direction))
 end
 
 -- // Low priority: other tools using the same key go first
@@ -263,7 +298,7 @@ addEventHandler("onClientKey", root, function(key, state)
 	swallowRelease[key] = true
 
 	local baseDistance = getElementDistanceFromCentreOfMassToBaseOfModel(vehicle)
-	if not baseDistance then return prompt("The dummy is too far away!") end
+	if not baseDistance then return prompt(TEXT.tooFar) end
 
 	-- // Remember the values, the preview dummy is gone as soon as its key is released
 	local x, y, z = getElementPosition(vehicle)

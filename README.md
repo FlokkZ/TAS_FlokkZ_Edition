@@ -17,6 +17,7 @@ Aim at a TAS dummy in the map editor and press a key:
 - Position and rotation are taken from the car, so it also works on slopes and wallrides.
 - The objects are normal objects of your map and are saved with it.
 - The keys only react while you aim at a dummy, so other tools can keep using them.
+- The keys are shown above the dummy you are aiming at.
 - New versions are announced to admins and installed with `/tasupdate`. The updater of the original was replaced, because it would remove the additions again.
 
 A dummy is a car that TAS shows in the editor: the preview while you aim at a recorded path, or one you placed with **V**.

@@ -1,5 +1,5 @@
 ===============================================================================
- TAS Plus 1.0.0
+ TAS Plus 1.1.0
  Unofficial extended version of "TAS - Recording Tool" 1.4.5 by chris1384
  Extended by FlokkZ
 ===============================================================================
@@ -29,6 +29,10 @@ TAS Plus:  https://github.com/FlokkZ/TAS_Plus
     Places a bally (object 3437) as a thin line in the driving direction. Only
     its edge sticks out of the ground and it has no collisions, so you can
     drive over it.
+
+  Hint in the editor
+    The keys are shown above the dummy you are aiming at. To turn this off, set
+    SHOW_HINT to false in shade_c.lua.
 
   Updates
     TAS Plus tells admins about new versions, see chapter 5. The updater of the
