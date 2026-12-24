@@ -1,15 +1,16 @@
 ===============================================================================
- TAS Plus 1.1.0
+ TAS_FlokkZ_Edition 1.1.1
  Unofficial extended version of "TAS - Recording Tool" 1.4.5 by chris1384
- Extended by FlokkZ
+ Original: chris1384 | Plus addon: FlokkZ & Claude (AI)
 ===============================================================================
 
-The recording tool itself was made by chris1384. TAS Plus contains it
+The recording tool itself was made by chris1384. This edition contains it
 unchanged and adds a few helpers for mappers. It is not an official version, so
-please do not report problems with TAS Plus to chris1384.
+please do not report problems with it to chris1384. Up to version 1.1.0 it was
+called TAS_Plus.
 
-Original:  https://github.com/chris1384/mta-tas-dm
-TAS Plus:  https://github.com/FlokkZ/TAS_Plus
+Original:      https://github.com/chris1384/mta-tas-dm
+This edition:  https://github.com/FlokkZ/TAS_FlokkZ_Edition
 
 
 -------------------------------------------------------------------------------
@@ -35,7 +36,7 @@ TAS Plus:  https://github.com/FlokkZ/TAS_Plus
     SHOW_HINT to false in shade_c.lua.
 
   Updates
-    TAS Plus tells admins about new versions, see chapter 5. The updater of the
+    Admins are told about new versions, see chapter 5. The updater of the
     original was replaced, because it would remove the additions again.
 
 Everything else works like in the original: all commands, settings and .tas
@@ -46,25 +47,28 @@ files.
 2. INSTALLATION
 -------------------------------------------------------------------------------
 
-1. Copy the folder "TAS_Plus" into the resources folder of your server:
+1. Copy the folder "TAS_FlokkZ_Edition" into the resources folder of your
+   server:
    server/mods/deathmatch/resources/
 
-2. If the original TAS is running, stop it first. Both use the same commands:
+2. If the original TAS or TAS_Plus is running, stop it first. They use the same
+   commands:
 
       stop tas
+      stop TAS_Plus
 
 3. Type this into the server console, or as admin into the console in the game
    (F8):
 
       refresh
-      aclrequest allow TAS_Plus all
-      start TAS_Plus
+      aclrequest allow TAS_FlokkZ_Edition all
+      start TAS_FlokkZ_Edition
 
    The second line is only needed for updates.
 
 4. To start it with the server, add this line to mtaserver.conf:
 
-      <resource src="TAS_Plus" startup="1" protected="0" />
+      <resource src="TAS_FlokkZ_Edition" startup="1" protected="0" />
 
 
 -------------------------------------------------------------------------------
@@ -103,20 +107,20 @@ top. An update overwrites this, so write your changes down.
 
 Your runs from the original are not deleted. MTA keeps private files in one
 folder per resource, so /loadr does not find them at first. Copy them on your
-computer from the folder of the old resource to the one of TAS_Plus. Both are
-in MTA San Andreas/mods/deathmatch/priv/
+computer from the folder of the old resource to the one of
+TAS_FlokkZ_Edition. Both are in MTA San Andreas/mods/deathmatch/priv/
 
 
 -------------------------------------------------------------------------------
 5. UPDATES
 -------------------------------------------------------------------------------
 
-TAS Plus looks for a new version when it starts and once a day. If there is
+The tool looks for a new version when it starts and once a day. If there is
 one, admins see a message in the chat. Install it as admin with:
 
       /tasupdate
 
-In the server console type it without the slash. TAS Plus downloads the new
+In the server console type it without the slash. The tool downloads the new
 files and restarts itself. If the download fails, nothing is changed.
 
 
@@ -125,7 +129,7 @@ files and restarts itself. If the download fails, nothing is changed.
 -------------------------------------------------------------------------------
 
   TAS - Recording Tool       chris1384 (client.lua, server.lua, lite)
-  Shades, guide lines        FlokkZ (shade_c.lua, update.lua)
-  Programming help           Claude (AI assistant by Anthropic)
+  Plus addon                 FlokkZ & Claude, AI assistant by Anthropic
+                             (shade_c.lua, update.lua)
 
 MIT License, Copyright (c) 2023 chris1384. The full text is in LICENSE.txt.

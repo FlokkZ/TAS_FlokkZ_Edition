@@ -1,23 +1,23 @@
--- Update part of TAS Plus, by FlokkZ. Replaces the updater.lua of the original TAS, which would remove the additions again.
+-- Update part of TAS_FlokkZ_Edition, by FlokkZ & Claude (AI). Replaces the updater.lua of the original TAS, which would remove the additions again.
 -- Looks for a new release on GitHub and installs it with /tasupdate.
 -- All files are downloaded first. Only if every single one arrived, the old ones are replaced and the resource restarts.
 
-local REPOSITORY = "FlokkZ/TAS_Plus"
+local REPOSITORY = "FlokkZ/TAS_FlokkZ_Edition"
 local AUTO_UPDATE = false                -- true = install new releases without asking
 local CHECK_INTERVAL = 24 * 60 * 60 * 1000
 local COMMAND = "tasupdate"
 local API_URL = "https://api.github.com/repos/" .. REPOSITORY .. "/releases/latest"
 local FILE_URL = "https://raw.githubusercontent.com/" .. REPOSITORY .. "/"
-local FETCH_OPTIONS = {queueName = "TAS_Plus", connectionAttempts = 3, connectTimeout = 10000}
+local FETCH_OPTIONS = {queueName = "TAS_FlokkZ_Edition", connectionAttempts = 3, connectTimeout = 10000}
 
 local available                          -- tag of a newer release, for example "v1.1.0"
 local busy = false
 
 local function tell(player, text)
 	if player and getElementType(player) == "console" then
-		outputServerLog("[TAS Plus] " .. text:gsub("#%x%x%x%x%x%x", ""))
+		outputServerLog("[TAS_FlokkZ_Edition] " .. text:gsub("#%x%x%x%x%x%x", ""))
 	else
-		outputChatBox("#FFA500[TAS Plus] #FFFFFF" .. text, player or root, 255, 255, 255, true)
+		outputChatBox("#FFA500[TAS_FlokkZ_Edition] #FFFFFF" .. text, player or root, 255, 255, 255, true)
 	end
 end
 
@@ -99,7 +99,7 @@ local function install(contents, tag, player)
 			return tell(player, "The update could not be saved. Nothing was changed.")
 		end
 	end
-	outputServerLog("[TAS Plus] Updated from v" .. getVersion() .. " to " .. tag)
+	outputServerLog("[TAS_FlokkZ_Edition] Updated from v" .. getVersion() .. " to " .. tag)
 	if isAllowed("function.restartResource") then
 		tell(nil, "Updated to " .. tag .. ". Restarting, your saved runs stay.")
 		setTimer(function() restartResource(getThisResource()) end, 1000, 1)
@@ -162,7 +162,7 @@ local function check(player, installNow)
 			for _, other in ipairs(getElementsByType("player")) do
 				if isAdmin(other) then announce(other) end
 			end
-			outputServerLog("[TAS Plus] Update available: " .. tag .. ". Install it with " .. COMMAND)
+			outputServerLog("[TAS_FlokkZ_Edition] Update available: " .. tag .. ". Install it with " .. COMMAND)
 		end
 	end)
 end

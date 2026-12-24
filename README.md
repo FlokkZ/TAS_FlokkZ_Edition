@@ -1,8 +1,10 @@
-# TAS Plus
+# TAS_FlokkZ_Edition
 
-Unofficial extended version of [TAS - Recording Tool](https://github.com/chris1384/mta-tas-dm) 1.4.5 by **chris1384** for MTA:SA, extended by **FlokkZ** with helpers for mappers.
+**Extended by FlokkZ, made together with Claude (AI)**
 
-The original recording tool is included unchanged. All commands, settings and `.tas` files work as usual. Please report problems with TAS Plus here and not to chris1384.
+Unofficial extended version of [TAS - Recording Tool](https://github.com/chris1384/mta-tas-dm) 1.4.5 by **chris1384** for MTA:SA with extra helpers for mappers. Up to version 1.1.0 it was called TAS_Plus.
+
+The original recording tool is included unchanged. All commands, settings and `.tas` files work as usual. Please report problems with this edition here and not to chris1384.
 
 ## What is new
 
@@ -24,15 +26,15 @@ A dummy is a car that TAS shows in the editor: the preview while you aim at a re
 
 ## Installation
 
-1. Download `TAS_Plus.zip` from the [latest release](https://github.com/FlokkZ/TAS_Plus/releases/latest).
-2. Extract the folder `TAS_Plus` into `server/mods/deathmatch/resources/`.
-3. If the original TAS is running, stop it first, because both use the same commands: `stop tas`
+1. Download `TAS_FlokkZ_Edition.zip` from the [latest release](https://github.com/FlokkZ/TAS_FlokkZ_Edition/releases/latest).
+2. Extract the folder `TAS_FlokkZ_Edition` into `server/mods/deathmatch/resources/`.
+3. If the original TAS or TAS_Plus is running, stop it first, because they use the same commands: `stop tas` or `stop TAS_Plus`
 4. Type this into the server console, or as admin into the console in the game (F8):
 
 ```
 refresh
-aclrequest allow TAS_Plus all
-start TAS_Plus
+aclrequest allow TAS_FlokkZ_Edition all
+start TAS_FlokkZ_Edition
 ```
 
 The `aclrequest` line is only needed for updates. Everything else, including how to keep your old runs, is explained in [README.txt](README.txt).
@@ -41,8 +43,7 @@ Not intended for cheating. TAS is made for showing maps and for mapping.
 
 ## Credits
 
-- TAS - Recording Tool: [chris1384](https://github.com/chris1384/mta-tas-dm)
-- Shades, guide lines and updates: FlokkZ
-- Programming help: Claude (AI assistant by Anthropic)
+- Original: [chris1384](https://github.com/chris1384/mta-tas-dm)
+- Plus addon (shades, guide lines, updates): FlokkZ & Claude (AI assistant by Anthropic)
 
 MIT License, Copyright (c) 2023 chris1384, see [LICENSE.txt](LICENSE.txt).

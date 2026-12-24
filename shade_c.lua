@@ -1,5 +1,5 @@
 --[[
-		* TAS Plus - Shade and guide line addon by FlokkZ (not part of the original TAS by chris1384)
+		* TAS_FlokkZ_Edition - Shade and guide line addon by FlokkZ & Claude (AI), not part of the original TAS by chris1384
 		* aim at a TAS dummy in the editor and press N: once = lengthwise, twice quickly = crosswise
 		* press B: places a bally as a guide line, pointing where the dummy points
 ]]
@@ -24,7 +24,8 @@ local SHOW_HINT = true -- show the keys above the dummy you are aiming at
 
 -- // Everything that can be read in the game
 local TEXT = {
-	start = "Plus addon by #FFAAFFFlokkZ##: aim at a dummy in the editor, $$N ##= shade, $$N twice ##= crosswise, $$B ##= guide line.",
+	credit = "Plus addon by #FFAAFFFlokkZ ##& #FFAAFFClaude (AI)",
+	start = "Aim at a dummy in the editor: $$N ##= shade, $$N twice ##= crosswise, $$B ##= guide line.",
 	hint = {"#FF6464N #FFFFFFShade", "#FF6464N twice #FFFFFFShade crosswise", "#FF6464B #FFFFFFGuide line"},
 	lengthwise = "lengthwise",
 	crosswise = "crosswise",
@@ -56,9 +57,9 @@ end
 -- // Loaded after client.lua, so this comes right below the start message of the original
 addEventHandler("onClientResourceStart", resourceRoot, function()
 	local settings = getTASData("settings")
-	if settings.startPrompt and settings.enableEditorMode and getResourceFromName("editor_main") then
-		prompt(TEXT.start)
-	end
+	if not settings.startPrompt then return end
+	prompt(TEXT.credit)
+	if settings.enableEditorMode and getResourceFromName("editor_main") then prompt(TEXT.start) end
 end)
 
 -- // Only while mapping: not while testing, driving or typing
