@@ -1,11 +1,11 @@
 ===============================================================================
- TAS_FlokkZ_Edition 1.1.1
+ TAS_FlokkZ_Edition 1.2.0
  Unofficial extended version of "TAS - Recording Tool" 1.4.5 by chris1384
  Original: chris1384 | Plus addon: FlokkZ & Claude (AI)
 ===============================================================================
 
-The recording tool itself was made by chris1384. This edition contains it
-unchanged and adds a few helpers for mappers. It is not an official version, so
+The recording tool itself was made by chris1384. This edition adds winding
+during playback and a few helpers for mappers. It is not an official version, so
 please do not report problems with it to chris1384. Up to version 1.1.0 it was
 called TAS_Plus.
 
@@ -16,6 +16,11 @@ This edition:  https://github.com/FlokkZ/TAS_FlokkZ_Edition
 -------------------------------------------------------------------------------
 1. WHAT IS NEW
 -------------------------------------------------------------------------------
+
+  Winding during playback (arrow keys)
+    Hold a key while watching a run, see chapter 4. The camera is recorded
+    together with the run and shown the same way while winding.
+    The keys are shown at the bottom of the screen during a playback.
 
   Shade under a dummy (N)
     Places a shade (object 3458) exactly under the car, with its position and
@@ -36,11 +41,12 @@ This edition:  https://github.com/FlokkZ/TAS_FlokkZ_Edition
     SHOW_HINT to false in shade_c.lua.
 
   Updates
-    Admins are told about new versions, see chapter 5. The updater of the
+    Admins are told about new versions, see chapter 6. The updater of the
     original was replaced, because it would remove the additions again.
 
 Everything else works like in the original: all commands, settings and .tas
-files.
+files. The camera is stored in an extra part at the end of the .tas file, which
+the original ignores.
 
 
 -------------------------------------------------------------------------------
@@ -92,7 +98,36 @@ top. An update overwrites this, so write your changes down.
 
 
 -------------------------------------------------------------------------------
-4. COMMANDS OF THE ORIGINAL (MOST IMPORTANT ONES)
+4. WINDING DURING PLAYBACK
+-------------------------------------------------------------------------------
+
+  Arrow left           Hold to wind back (0.75 x the driven speed)
+  Arrow right          Hold to wind forward (1.5 x)
+  Shift                Hold additionally to wind faster (3 x)
+
+The playback continues from there after releasing the key. At the start and at
+the end the car waits as long as you hold it. The keys do not steer or fire the
+nitro during a playback.
+
+Older recordings contain no camera. TAS remembers it while you watch them, save
+them afterwards with /saver to keep it. Where no camera is known, it stays
+behind the car while winding back. Runs saved on the server with /saverg do not
+contain the camera.
+
+Settings, stop the playback first:
+  /tascvar playbackRewindSpeed 0.75     Speed of arrow left
+  /tascvar playbackForwardSpeed 1.5     Speed of arrow right
+  /tascvar playbackFastSpeed 3          Speed with Shift
+  /tascvar playbackRewindKey num_4      Another key, also playbackForwardKey
+                                        and playbackFastKey
+  /tascvar playbackRewindCamera false   Use the camera of the game
+  /tascvar recordCamera false           Do not remember the camera
+  /tascvar playbackKeyHints false       Hide the keys on the screen
+  /tascvar allowPlaybackRewinding false Turn winding off
+
+
+-------------------------------------------------------------------------------
+5. COMMANDS OF THE ORIGINAL (MOST IMPORTANT ONES)
 -------------------------------------------------------------------------------
 
   /record              Start and stop a recording
@@ -112,7 +147,7 @@ TAS_FlokkZ_Edition. Both are in MTA San Andreas/mods/deathmatch/priv/
 
 
 -------------------------------------------------------------------------------
-5. UPDATES
+6. UPDATES
 -------------------------------------------------------------------------------
 
 The tool looks for a new version when it starts and once a day. If there is
@@ -125,11 +160,11 @@ files and restarts itself. If the download fails, nothing is changed.
 
 
 -------------------------------------------------------------------------------
-6. LICENSE AND CREDITS
+7. LICENSE AND CREDITS
 -------------------------------------------------------------------------------
 
   TAS - Recording Tool       chris1384 (client.lua, server.lua, lite)
   Plus addon                 FlokkZ & Claude, AI assistant by Anthropic
-                             (shade_c.lua, update.lua)
+                             (shade_c.lua, update.lua, winding in client.lua)
 
 MIT License, Copyright (c) 2023 chris1384. The full text is in LICENSE.txt.

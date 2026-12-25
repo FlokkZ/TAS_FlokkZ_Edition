@@ -23,6 +23,13 @@ local tas = {
 		
 		playbacking = false, -- magic happening
 		
+		wind_held = {}, -- winding keys that are held down and hidden from the game
+		wind_speed = 0, -- current winding speed, negative = back, 0 = not winding
+		wind_camera = nil, -- camera while winding back
+		wind_progress = 0, -- progress between the frames while winding
+		wind_zoom_scale = 1, -- what the game makes of the fov given to setCameraMatrix
+		wind_view = nil, -- how the camera of the game shows the vehicle during normal playback
+		
 		saving_handle = nil, -- server-save handle number
 		saving_percent = 0, -- server-save percentage
 		
@@ -176,7 +183,17 @@ local tas = {
 		useHealthStates = true, -- always set health to the vehicle using the stored HP value from the recording. setting this to false might cause unintended playback errors.
 		useVehicleChange = true, -- check for vehicle model on every frame so it would display the correct vehicle every time.
 		
-		--allowPlaybackRewinding = false, -- [UNUSED] enable the rewind function during playbacking
+		-- // Winding during playback (added by FlokkZ & Claude (AI), not part of the original)
+		allowPlaybackRewinding = true, -- hold a key to wind back or forward during playbacking. the playback continues from there after releasing it
+		playbackRewindKey = "arrow_l", -- hold to wind back
+		playbackForwardKey = "arrow_r", -- hold to wind forward
+		playbackFastKey = "shift", -- hold additionally to wind faster. "shift" means both the left and the right one
+		playbackRewindSpeed = 0.75, -- 1 is the speed it was driven with
+		playbackForwardSpeed = 1.5, -- 1 would look the same as not pressing anything
+		playbackFastSpeed = 3, -- both directions, while holding playbackFastKey
+		playbackRewindCamera = true, -- replay the remembered camera while winding, or keep it behind the vehicle while winding back
+		playbackKeyHints = true, -- show the winding keys at the bottom of the screen during playbacking
+		recordCamera = true, -- remember the camera while recording and playbacking, and save it to .tas files
 		-- //
 		
 		
@@ -371,6 +388,8 @@ function tas.init()
 	end
 	
 	addEventHandler("onClientRender", root, tas.dxDebug, true, "low-1384")
+	addEventHandler("onClientRender", root, tas.windView, true, "high+1000") -- before the playback moves the vehicle
+	addEventHandler("onClientRender", root, tas.windCamera, true, "low-1000") -- after the playback has moved the vehicle
 	addEventHandler("onClientKey", root, tas.binds)
 	
 	tas.textures.triangle = svgCreate(40, 80, [[<svg height="40" width="40"><polygon points="0,20 40,0 40,40" style="fill:white"/></svg>]])
@@ -438,6 +457,7 @@ function tas.stop(stoppedResource)
 	
 	if stoppedResource == resource then
 		tas.resetBinds()
+		if tas.var.wind_camera then setCameraTarget(localPlayer) end
 		if getResourceFromName("editor_main") then
 			exports["editor_main"]:setWorldClickEnabled(true)
 		end
@@ -564,6 +584,7 @@ function tas.commands(cmd, ...)
 			addEventHandler((tas.settings.playbackPreRender == true and "onClientPreRender" or "onClientRender"), root, tas.render_playback)
 			tas.var.playbacking = true
 			tas.var.play_frame = 1
+			tas.var.wind_speed = 0
 			tas.var.record_tick = getTickCount()
 			
 			if tas.settings.useOnlyBinds then
@@ -907,6 +928,7 @@ function tas.commands(cmd, ...)
 		end
 		
 		tas.var.play_frame = seek_number
+		tas.var.wind_speed = 0
 		tas.var.tick_1 = tas.data[tas.var.play_frame].tick
 		tas.var.tick_2 = tas.data[tas.var.play_frame+1].tick
 		tas.var.record_tick = getTickCount() - (tas.data[seek_number].tick / tas.settings.playbackSpeed)
@@ -1021,6 +1043,23 @@ function tas.commands(cmd, ...)
 					
 				end
 				fileWrite(save_file, "-warps")
+			end
+			-- //
+
+			-- // Camera part (added by FlokkZ & Claude (AI)), other versions of TAS ignore it
+			-- frame|x,y,z from the vehicle|direction x,y,z|zoom
+			if tas.settings.recordCamera then
+				local lines, last = {}, -10
+				for i=1, #tas.data do
+					local cam = tas.data[i].cam
+					if cam and i - last >= 3 then -- the rest gets interpolated
+						lines[#lines+1] = string_format("%d|%.3f,%.3f,%.3f|%.4f,%.4f,%.4f|%.4f", i, cam[1], cam[2], cam[3], cam[4], cam[5], cam[6], cam[7])
+						last = i
+					end
+				end
+				if #lines > 0 then
+					fileWrite(save_file, "\n+view\n"..table_concat(lines, "\n").."\n-view")
+				end
 			end
 			-- //
 			
@@ -1193,6 +1232,17 @@ function tas.commands(cmd, ...)
 					end
 				end
 				
+				-- // Camera part (added by FlokkZ & Claude (AI))
+				local camera_lines = tas.ambatublou(file_data, "+view", "-view")
+				if camera_lines then
+					for frame, x, y, z, dx, dy, dz, zoom in camera_lines:gmatch("(%d+)|([^,|\n]+),([^,|\n]+),([^,|\n]+)|([^,|\n]+),([^,|\n]+),([^,|\n]+)|([^,|\n]+)") do
+						local cam = {tonumber(x), tonumber(y), tonumber(z), tonumber(dx), tonumber(dy), tonumber(dz), tonumber(zoom)}
+						local data = tas.data[tonumber(frame)]
+						if data and #cam == 7 then data.cam = cam end
+					end
+				end
+				-- //
+
 				-- // Info Part
 				file_additional.author = string_gsub(gettok(gettok(file_data, 2, "\n"), 1, "|"), "# Author: ", "")
 				if not file_additional.author then file_additional.author = "Unknown" end
@@ -1391,6 +1441,7 @@ function tas.commands(cmd, ...)
 			"/"..tas.registered_commands.save_warp.." $$| ##/"..tas.registered_commands.load_warp.." [ID] $$| ##/"..tas.registered_commands.delete_warp.." $$- ##save $$| ##load [warp ID] $$| ##delete last warp",
 			"/"..tas.registered_commands.resume.." $$| ##/"..tas.registered_commands.seek.." $$- ##resume $$| ##seek from a frame",
 			tas.settings.rewindingKey:upper().." $$- ##rewind during recording $$| ##L-SHIFT $$- ##x2 $$| ##L-ALT $$- ##x0.5",
+			tas.keyLabel(tas.settings.playbackRewindKey).." $$| ##"..tas.keyLabel(tas.settings.playbackForwardKey).." $$- ##hold during playback to wind back $$| ##forward $$| ##"..tas.keyLabel(tas.settings.playbackFastKey).." $$- ##faster",
 			"/"..tas.registered_commands.save_record.." $$| ##/"..tas.registered_commands.load_record.." $$- ##save $$| ##load a TAS file",
 			"/"..tas.registered_commands.autotas.." $$- ##toggle automatic record/playback",
 			"/"..tas.registered_commands.clear_all.." $$- ##clear all cached data",
@@ -1418,6 +1469,12 @@ end
 
 -- // Binds
 function tas.binds(key, state)
+	
+	-- // WINDING, these keys also steer or fire the nitro, so hide them from the game
+	if tas.windKey(key, state) then
+		cancelEvent()
+		return
+	end
 	
 	-- // RECORD
 	if key == tas.settings.editorRecordKey then
@@ -1709,6 +1766,7 @@ function tas.render_record(deltaTime)
 			k = keys,
 			g = ground,
 			a = analog,
+
 			marked = marked,
 		})
 		
@@ -1876,6 +1934,424 @@ function tas.analogControl()
 end
 addEventHandler("onClientPreRender", root, tas.analogControl)
 
+-- // Winding: which winding function does this key have
+function tas.windRole(key)
+	if key == tas.settings.playbackRewindKey then return "back" end
+	if key == tas.settings.playbackForwardKey then return "forward" end
+	if key == tas.settings.playbackFastKey or (tas.settings.playbackFastKey == "shift" and (key == "lshift" or key == "rshift")) then return "fast" end
+end
+
+-- // Winding: keep track of the keys, returns true if the game must not see this key
+function tas.windKey(key, state)
+
+	if not tas.windRole(key) then return false end
+	
+	if state then
+		-- the release of a key pressed before the playback still belongs to the game
+		local hidden = tas.settings.allowPlaybackRewinding and tas.var.playbacking and not (isMTAWindowActive() or isCursorShowing())
+		tas.var.wind_held[key] = hidden or nil
+		return hidden
+	end
+	
+	local hidden = tas.var.wind_held[key] == true
+	tas.var.wind_held[key] = nil
+	return hidden
+end
+
+-- // Winding: speed according to the held keys, negative = back, 0 = normal playback
+function tas.windSpeed()
+
+	if not tas.settings.allowPlaybackRewinding or isMTAWindowActive() or isCursorShowing() then return 0 end
+	if tas.settings.playbackSpeed <= 0 or #tas.data < 3 then return 0 end
+	
+	local held = {}
+	for key in pairs(tas.var.wind_held) do
+		if getKeyState(key) then -- the release gets lost when switching to another window
+			held[tas.windRole(key) or ""] = true
+		end
+	end
+	
+	if held.back == held.forward then return 0 end -- none or both
+	
+	local speed = (held.fast and tas.settings.playbackFastSpeed) or (held.back and tas.settings.playbackRewindSpeed) or tas.settings.playbackForwardSpeed
+	return (held.back and -speed) or speed
+end
+
+-- // Winding: move the playback time and find its frame. like /seek, but between the frames as well
+-- // returns the progress between the frames, and true if it's waiting at the start or the end
+function tas.wind(speed)
+
+	local current_tick = getTickCount()
+	local elapsed = math_min(current_tick - tas.var.delta, 250) -- don't jump after a lagspike
+	local playback_speed = tas.settings.playbackSpeed
+	
+	local real_time = (tas.var.delta - tas.var.record_tick) * playback_speed
+	if not tas.settings.playbackInterpolation and tas.var.wind_speed == 0 then
+		-- without interpolation the playback counts frames instead of time
+		real_time = tas.data[tas.var.play_frame].tick
+		elapsed = 0
+	end
+	
+	-- // the normal playback also ends at the second to last frame
+	local last = #tas.data - 1
+	local start_time, end_time = tas.data[1].tick, tas.data[last].tick
+	real_time = tas.clamp(start_time, tas.clamp(start_time, real_time, end_time) + elapsed * playback_speed * speed, end_time)
+	
+	local frame = tas.clamp(1, tas.var.play_frame, last)
+	while frame < last and tas.data[frame].tick < real_time do frame = frame + 1 end
+	while frame > 1 and tas.data[frame-1].tick >= real_time do frame = frame - 1 end
+	
+	-- // everything the normal playback needs to continue from here
+	tas.var.play_frame = frame
+	tas.var.tick_1 = tas.data[math_max(1, frame-1)].tick
+	tas.var.tick_2 = tas.data[math_max(2, frame)].tick
+	tas.var.record_tick = current_tick - real_time / playback_speed
+	tas.var.delta = current_tick
+	
+	local waiting = (speed < 0 and real_time <= start_time) or (speed > 0 and real_time >= end_time)
+	local length = tas.var.tick_2 - tas.var.tick_1
+	tas.var.wind_progress = (length > 0 and tas.clamp(0, (real_time - tas.var.tick_1) / length, 1)) or 0
+	return tas.var.wind_progress, waiting
+end
+
+-- // Winding: driving direction and "up" of the vehicle
+function tas.windAxes(vehicle)
+	local rx, ry, rz = getElementRotation(vehicle, "ZXY")
+	rx, ry, rz = math.rad(rx), math.rad(ry), math.rad(rz)
+	local sx, cx, sy, cy, sz, cz = math.sin(rx), math.cos(rx), math.sin(ry), math.cos(ry), math.sin(rz), math.cos(rz)
+	local fx, fy, fz = -cx * sz, cz * cx, sx
+	local ux, uy, uz = cz * sy + cy * sz * sx, sz * sy - cz * cy * sx, cx * cy
+	
+	-- // the nose bobs up and down, the direction it moves in is the slope of the road
+	local vx, vy, vz = getElementVelocity(vehicle)
+	local ahead, above = vx * fx + vy * fy + vz * fz, vx * ux + vy * uy + vz * uz
+	if ahead > 0.2 and math_abs(above) < ahead * 0.6 then
+		local length = (ahead * ahead + above * above) ^ 0.5
+		ahead, above = ahead / length, above / length
+		fx, fy, fz, ux, uy, uz = fx * ahead + ux * above, fy * ahead + uy * above, fz * ahead + uz * above, ux * ahead - fx * above, uy * ahead - fy * above, uz * ahead - fz * above
+	end
+	return {fx, fy, fz}, {ux, uy, uz}
+end
+
+-- // Real zoom of the picture on the screen: half of its width at a distance of 1
+-- // the game widens the view at high speed, but getCameraMatrix doesn't know about that and always says 70
+function tas.cameraZoom()
+	local camX, camY, camZ = getCameraMatrix()
+	local lx, ly, lz = getWorldFromScreenPosition(0, screenH / 2, 100)
+	local rx, ry, rz = getWorldFromScreenPosition(screenW, screenH / 2, 100)
+	if not lx or not rx then return end
+	local mx, my, mz = tas.middle3D(lx, ly, lz, rx, ry, rz)
+	local depth = tas.dist3D(camX, camY, camZ, mx, my, mz)
+	if depth < 1 then return end
+	local zoom = tas.dist3D(lx, ly, lz, rx, ry, rz) / 2 / depth
+	return zoom > 0.1 and zoom < 10 and zoom or nil
+end
+
+-- // Camera of the game as seen from the vehicle: position, direction and zoom
+function tas.cameraSample(vehicle, x, y, z)
+	if not tas.settings.recordCamera then return end
+	local target = getCameraTarget()
+	if target ~= vehicle and target ~= localPlayer then return end -- set by a script
+	local camX, camY, camZ, lookX, lookY, lookZ = getCameraMatrix()
+	local dx, dy, dz = lookX - camX, lookY - camY, lookZ - camZ
+	local length = tas.dist3D(0, 0, 0, dx, dy, dz)
+	local zoom = tas.cameraZoom()
+	if not zoom or length < 0.01 or tas.dist3D(camX, camY, camZ, x, y, z) > 40 then return end
+	return {camX - x, camY - y, camZ - z, dx / length, dy / length, dz / length, zoom}
+end
+
+-- // Remembered camera at the current position of the winding, nil if there is none nearby
+function tas.cameraStored()
+	if not tas.settings.recordCamera then return end
+	local position = tas.var.play_frame + tas.var.wind_progress
+	local frame = math_floor(position)
+	local before, after, from, to
+	for i=frame, math_max(1, frame-10), -1 do
+		if tas.data[i] and tas.data[i].cam then before, from = tas.data[i].cam, i break end
+	end
+	for i=frame+1, frame+10 do
+		if tas.data[i] and tas.data[i].cam then after, to = tas.data[i].cam, i break end
+	end
+	if not before or not after then
+		local only = before or after
+		if only and math_abs((from or to) - position) <= 3 then return only end
+		return
+	end
+
+	local progress = (position - from) / (to - from)
+	-- // don't glide through a cut
+	if tas.dist3D(before[1], before[2], before[3], after[1], after[2], after[3]) > 5 then
+		return (progress < 0.5 and before) or after
+	end
+	local cam = {}
+	for i=1, 7 do cam[i] = tas.lerp(before[i], after[i], progress) end
+	return cam
+end
+
+-- // Winding: runs before the playback moves the vehicle, so this is what is on the screen right now
+function tas.windView()
+
+	-- // recording: remember the camera of the frame that is on the screen
+	if tas.var.recording and not tas.var.rewinding and not tas.timers.rewind_load then
+		local data, driven = tas.data[#tas.data], tas.cveh(localPlayer)
+		if data and driven and not data.cam then
+			data.cam = tas.cameraSample(driven, getElementPosition(driven))
+		end
+	end
+
+	local vehicle = tas.var.playbacking and tas.settings.playbackRewindCamera and tas.cveh(localPlayer)
+	if not vehicle then
+		tas.var.wind_view = nil
+		return
+	end
+	
+	local view = tas.var.wind_view
+	if not view then
+		view = {step = {0, 0, 0}, tick = getTickCount(), learn = getTickCount() + 400, paused = 0}
+		tas.var.wind_view = view
+	end
+	
+	-- // how far the game moves the vehicle between setting its position and drawing it
+	local x, y, z = getElementPosition(vehicle)
+	if view.x then
+		local step = {x - view.x, y - view.y, z - view.z}
+		if tas.dist3D(0, 0, 0, unpack(step)) < 10 then view.step = step end
+	end
+	
+	local current_tick = getTickCount()
+	local elapsed = current_tick - view.tick
+	view.tick = current_tick
+	
+	if tas.var.wind_speed ~= 0 then
+		view.paused = current_tick -- the camera of the game needs a moment to calm down afterwards
+		view.learn = current_tick + 1500
+		return
+	end
+	if math_abs(tas.var.play_frame - (view.frame or tas.var.play_frame)) > 25 then view.learn = math_max(view.learn, current_tick + 400) end -- after /seek
+	view.frame = tas.var.play_frame
+	if view.back and current_tick - view.paused < 400 then return end
+
+	-- // recordings without a camera learn it from watching them
+	local data = tas.data[tas.var.play_frame]
+	if data and current_tick >= view.learn and (not data.cam or data.cam.learned) then
+		data.cam = tas.cameraSample(vehicle, x, y, z) or data.cam
+		if data.cam then data.cam.learned = true end
+	end
+	
+	local target = getCameraTarget()
+	if target ~= vehicle and target ~= localPlayer then return end
+	
+	-- // position and tilt of the camera as seen from the vehicle
+	local camX, camY, camZ, lookX, lookY, lookZ = getCameraMatrix()
+	view.zoom = tas.cameraZoom() or view.zoom
+	local forward, up = tas.windAxes(vehicle)
+	local dx, dy, dz = camX - x, camY - y, camZ - z
+	local lx, ly, lz = lookX - camX, lookY - camY, lookZ - camZ
+	local length = tas.dist3D(0, 0, 0, lx, ly, lz)
+	if length < 0.01 then return end
+	
+	local back = -(dx * forward[1] + dy * forward[2] + dz * forward[3])
+	local high = dx * up[1] + dy * up[2] + dz * up[3]
+	local ahead = (lx * forward[1] + ly * forward[2] + lz * forward[3]) / length
+	local tilt = math.atan2((lx * up[1] + ly * up[2] + lz * up[3]) / length, ahead)
+	
+	-- // not for the bumper view, it moves with the vehicle anyway
+	local distance = tas.dist3D(0, 0, 0, dx, dy, dz)
+	if distance < 2.5 or distance > 40 then view.back = nil return end
+
+	-- // only learn from calm moments: straight behind and on a level road
+	local calm = ahead > 0.95 and back > 2.5 and math_abs(forward[3]) < 0.15 and up[3] > 0.95
+	if calm then
+		local progress = (view.calm and view.back and 1 - math.exp(-elapsed / 400)) or 1
+		view.back, view.high, view.tilt = tas.lerp(view.back or back, back, progress), tas.lerp(view.high or high, high, progress), tas.lerp(view.tilt or tilt, tilt, progress)
+		view.calm = true
+	elseif not view.back then
+		-- // nothing better yet, for example while looking to the side
+		view.back, view.high, view.tilt, view.calm = distance * 0.97, distance * 0.24, -0.1, false
+	end
+end
+-- // Winding: the camera of the game turns around when the vehicle moves backwards, so fix it behind the vehicle
+function tas.windCamera()
+
+	local view = tas.var.wind_view
+	local vehicle = view and tas.var.playbacking and tas.cveh(localPlayer)
+	local camera = tas.var.wind_camera
+	
+	if vehicle then
+		view.x, view.y, view.z = getElementPosition(vehicle)
+	end
+	
+	-- // the remembered camera, or else behind the vehicle. winding forward only needs that when it runs out of remembered ones
+	local stored = vehicle and tas.var.wind_speed ~= 0 and tas.cameraStored() or nil
+	local fixed = vehicle and view.back and (tas.var.wind_speed < 0 or (tas.var.wind_speed > 0 and camera))
+
+	if not stored and not fixed then
+		if camera then
+			tas.var.wind_camera = nil
+			setCameraTarget(localPlayer) -- continues right behind the vehicle
+		end
+		return
+	end
+	
+	local current_tick = getTickCount()
+	local forward, up = tas.windAxes(vehicle)
+	
+	if not camera then
+		local target = getCameraTarget()
+		if target ~= vehicle and target ~= localPlayer then return end -- set by another script
+		camera = {tick = current_tick, forward = forward, up = up, back = view.back, high = view.high, tilt = view.tilt, zoom = view.zoom or 0.7, step = view.step}
+		tas.var.wind_camera = camera
+	end
+	
+	-- // only filter the shaking of the vehicle, and don't roll over with it
+	local elapsed = math_min(current_tick - camera.tick, 250) * math_max(1, math_abs(tas.var.wind_speed))
+	camera.tick = current_tick
+	if camera.forward[1] * forward[1] + camera.forward[2] * forward[2] + camera.forward[3] * forward[3] < 0.8 then
+		camera.forward, camera.up = forward, up -- turned around at once, for example by a teleport
+	else
+		camera.forward = tas.windBlend(camera.forward, forward, 1 - math.exp(-elapsed / 60))
+		camera.up = tas.windBlend(camera.up, up, 1 - math.exp(-elapsed / 250))
+	end
+	local fx, fy, fz = unpack(camera.forward)
+	
+	-- // the part of "up" that is square to the direction
+	local along = camera.up[1] * fx + camera.up[2] * fy + camera.up[3] * fz
+	local ux, uy, uz = camera.up[1] - fx * along, camera.up[2] - fy * along, camera.up[3] - fz * along
+	local length = tas.dist3D(0, 0, 0, ux, uy, uz)
+	if length < 0.05 then ux, uy, uz = 0, 0, 1 else ux, uy, uz = ux / length, uy / length, uz / length end
+	
+	-- // what did the game make of the last fov
+	if camera.fov then
+		local zoom = tas.cameraZoom()
+		local scale = zoom and zoom / math.tan(math.rad(camera.fov / 2))
+		if scale and scale > 0.3 and scale < 3 then tas.var.wind_zoom_scale = scale end
+	end
+	
+	-- // where the vehicle is going to be drawn
+	camera.step = {tas.lerp(camera.step[1], view.step[1], 0.5), tas.lerp(camera.step[2], view.step[2], 0.5), tas.lerp(camera.step[3], view.step[3], 0.5)}
+	local x, y, z = view.x + camera.step[1], view.y + camera.step[2], view.z + camera.step[3]
+	
+	local cam = stored
+	if not stored then
+		local ahead, above = math.cos(camera.tilt), math.sin(camera.tilt)
+		cam = {ux * camera.high - fx * camera.back, uy * camera.high - fy * camera.back, uz * camera.high - fz * camera.back, fx * ahead + ux * above, fy * ahead + uy * above, fz * ahead + uz * above, camera.zoom}
+	end
+
+	-- // glide when changing between the remembered camera and the one behind the vehicle
+	local source = (stored and "stored") or "fixed"
+	if camera.source and camera.source ~= source then
+		camera.changed, camera.old = current_tick, camera.cam
+	end
+	camera.source = source
+	if camera.changed then
+		local progress = (current_tick - camera.changed) / 400
+		if progress < 1 then
+			local mixed = {}
+			for i=1, 7 do mixed[i] = tas.lerp(camera.old[i], cam[i], progress) end
+			cam = mixed
+		else
+			camera.changed = nil
+		end
+	end
+	camera.cam = cam
+
+	local camX, camY, camZ = x + cam[1], y + cam[2], z + cam[3]
+
+	camera.fov = tas.clamp(20, math.deg(2 * math.atan(cam[7] / tas.var.wind_zoom_scale)), 170)
+	setCameraMatrix(camX, camY, camZ, camX + cam[4] * 10, camY + cam[5] * 10, camZ + cam[6] * 10, 0, camera.fov)
+end
+
+-- // Winding: turn one direction towards another
+function tas.windBlend(from, to, progress)
+	local x, y, z = tas.lerp(from[1], to[1], progress), tas.lerp(from[2], to[2], progress), tas.lerp(from[3], to[3], progress)
+	local length = tas.dist3D(0, 0, 0, x, y, z)
+	if length < 0.05 then return to end
+	return {x / length, y / length, z / length}
+end
+
+-- // Winding: "arrow_l" -> "ARROW LEFT"
+function tas.keyLabel(key)
+	local labels = {arrow_l = "ARROW LEFT", arrow_r = "ARROW RIGHT", arrow_u = "ARROW UP", arrow_d = "ARROW DOWN"}
+	return labels[key] or key:upper()
+end
+
+-- // Winding: the keys at the bottom of the screen during playbacking, a pressed one lights up
+function tas.windHints()
+
+	if not tas.var.playbacking or not tas.settings.playbackKeyHints or not tas.settings.allowPlaybackRewinding then return end
+
+	local scale = tas.clamp(0.7, screenH / 1080, 1.5)
+	local function px(value) return math_floor(value * scale + 0.5) end
+	local size, wide, gap, space, font = px(40), px(92), px(9), px(34), 1.1 * scale
+
+	local textures = tas.textures.hints
+	if not textures then
+		textures = {}
+		local function add(name, width, content)
+			textures[name] = svgCreate(width, size, '<svg xmlns="http://www.w3.org/2000/svg" width="'..width..'" height="'..size..'" viewBox="0 0 '..(width / size * 40)..' 40">'..content..'</svg>')
+		end
+		for name, width in pairs({key = size, wide = wide}) do
+			local inner = width / size * 40 - 3
+			add(name, width, '<rect x="1.5" y="1.5" width="'..inner..'" height="37" rx="7" fill="white"/>')
+			add(name.."_frame", width, '<rect x="1.5" y="1.5" width="'..inner..'" height="37" rx="7" fill="none" stroke="white" stroke-width="2"/>')
+		end
+		add("arrow_l", size, '<path d="M26 10 L12 20 L26 30 Z" fill="white"/>')
+		add("arrow_r", size, '<path d="M14 10 L28 20 L14 30 Z" fill="white"/>')
+		add("shift", size, '<path d="M20 9 L31 20 H25 V30 H15 V20 H9 Z" fill="none" stroke="white" stroke-width="2.5" stroke-linejoin="round"/>')
+		tas.textures.hints = textures
+	end
+
+	local held = {}
+	for key in pairs(tas.var.wind_held) do
+		if getKeyState(key) then held[tas.windRole(key) or ""] = true end
+	end
+
+	local keys = {
+		{role = "back", key = tas.settings.playbackRewindKey, text = "wind back"},
+		{role = "fast", key = tas.settings.playbackFastKey, text = "faster"},
+		{role = "forward", key = tas.settings.playbackForwardKey, text = "wind forward"},
+	}
+
+	local total = space * (#keys - 1)
+	for _, hint in ipairs(keys) do
+		hint.arrow = hint.key == "arrow_l" or hint.key == "arrow_r"
+		hint.width = hint.arrow and size or wide
+		hint.text_width = math_ceil(dxGetTextWidth(hint.text, font, "default-bold"))
+		total = total + hint.width + gap + hint.text_width
+	end
+
+	local x = math_floor((screenW - total) / 2)
+	local y = screenH - size - ((tas.settings.debugging.level >= 1 and 10) or px(16)) -- the key display of /debugr ends 72 pixels above the edge
+
+	local function image(name, left, width, color)
+		if textures[name] then dxDrawImage(left, y, width, size, textures[name], 0, 0, 0, color) end
+	end
+
+	for _, hint in ipairs(keys) do
+		local pressed = held[hint.role]
+		local shape = hint.arrow and "key" or "wide"
+		local symbol = (pressed and tocolor(20, 20, 20, 255)) or tocolor(255, 255, 255, 230)
+
+		image(shape, x, hint.width, (pressed and tocolor(255, 150, 0, 240)) or tocolor(12, 16, 22, 170))
+		image(shape.."_frame", x, hint.width, (pressed and tocolor(255, 190, 90, 255)) or tocolor(255, 255, 255, 150))
+
+		if hint.arrow then
+			image(hint.key, x, size, symbol)
+		elseif hint.key == "shift" or hint.key == "lshift" or hint.key == "rshift" then
+			image("shift", x, size, symbol)
+			dxDrawText("SHIFT", x + px(34), y, x + hint.width - px(6), y + size, symbol, font, "default-bold", "center", "center")
+		else
+			dxDrawText(tas.keyLabel(hint.key), x, y, x + hint.width, y + size, symbol, font, "default-bold", "center", "center", true)
+		end
+
+		local text_x = x + hint.width + gap
+		dxDrawText(hint.text, text_x + 1, y + 1, text_x + hint.text_width + 1, y + size + 1, tocolor(0, 0, 0, 220), font, "default-bold", "left", "center")
+		dxDrawText(hint.text, text_x, y, text_x + hint.text_width, y + size, (pressed and tocolor(255, 170, 40, 255)) or tocolor(255, 255, 255, 230), font, "default-bold", "left", "center")
+
+		x = text_x + hint.text_width + space
+	end
+end
+
 -- // Playbacking
 function tas.render_playback()
 
@@ -1884,8 +2360,18 @@ function tas.render_playback()
 	if vehicle and not isPedDead(localPlayer) then
 		
 		local inbetweening = 0
+		
+		local wind_speed = tas.windSpeed()
+		local winding = wind_speed ~= 0
+		local waiting = false
+		
+		-- // with 'useOnlyBinds' the vehicle needs its recorded state once more when the winding ends
+		local set_state = not tas.settings.useOnlyBinds or winding or tas.var.wind_speed ~= 0
 
-		if tas.settings.playbackInterpolation then
+		if winding then
+			inbetweening, waiting = tas.wind(wind_speed)
+			
+		elseif tas.settings.playbackInterpolation then
 		
 			local current_tick = getTickCount()
 			local time_difference = current_tick - tas.var.delta
@@ -1933,10 +2419,12 @@ function tas.render_playback()
 			end
 		end
 		
+		tas.var.wind_speed = wind_speed
+		
 		local frame_data = tas.data[tas.var.play_frame]
 		local frame_data_next = tas.data[tas.var.play_frame+1]
 		
-		if not tas.settings.useOnlyBinds then
+		if set_state then
 		
 			local x = tas.lerp(frame_data.p[1], frame_data_next.p[1], inbetweening)
 			local y = tas.lerp(frame_data.p[2], frame_data_next.p[2], inbetweening)
@@ -1958,6 +2446,11 @@ function tas.render_playback()
 			local rvy = tas.lerp(frame_data.rv[2], frame_data_next.rv[2], inbetweening)
 			local rvz = tas.lerp(frame_data.rv[3], frame_data_next.rv[3], inbetweening)
 			setElementAngularVelocity(vehicle, rvx, rvy, rvz)
+			
+			if waiting then -- otherwise it would shake while standing at the start or the end
+				setElementVelocity(vehicle, 0, 0, 0)
+				setElementAngularVelocity(vehicle, 0, 0, 0)
+			end
 			
 			if tas.settings.useVehicleChange then
 			
@@ -1982,7 +2475,8 @@ function tas.render_playback()
 			end
 			
 			if tas.settings.useHealthStates then
-				setElementHealth(vehicle, frame_data.h)
+				-- it could burn down while winding slowly or waiting
+				setElementHealth(vehicle, (winding and tas.settings.antiExplode and math_max(frame_data.h, 251)) or frame_data.h)
 			end
 			
 		end
@@ -2010,7 +2504,7 @@ function tas.render_playback()
 			
 		end
 		
-		if not tas.settings.useOnlyBinds then
+		if set_state then
 			-- probably this cvar is not needed anymore
 			if tas.settings.useNitroStates then
 				tas.nos(vehicle, frame_data.n)
@@ -2083,8 +2577,10 @@ function tas.dxDebug()
 	
 		local recording_extra = (tas.timers.load_warp ~= nil and "(LOADING WARP..)") or (tas.var.rewinding == true and "(REWINDING..)") or (tas.timers.rewind_load ~= nil and "(RESUMING REWINDING..)") or (tas.timers.resume_load ~= nil and "(RESUMING..)") or ""
 	
+		local winding_extra = (tas.var.playbacking and tas.var.wind_speed ~= 0 and " #FFFFFF("..(tas.var.wind_speed < 0 and "WINDING BACK" or "WINDING FORWARD").." x"..tostring(math_abs(tas.var.wind_speed))..")") or ""
+	
 		tas.dxText("Recording: ".. (tas.var.recording == true and "#64FF64ENABLED" or "#FF6464DISABLED") .. " #FFFFFF" .. recording_extra, screenW/2-offsetX+170, screenH-200+18*0, 1)
-		tas.dxText("Playbacking: ".. (tas.var.playbacking == true and "#64FF64ENABLED" or "#FF6464DISABLED"), screenW/2-offsetX+170, screenH-200+18*1, 1)
+		tas.dxText("Playbacking: ".. (tas.var.playbacking == true and "#64FF64ENABLED" or "#FF6464DISABLED") .. winding_extra, screenW/2-offsetX+170, screenH-200+18*1, 1)
 		
 		tas.dxText("Auto-TAS: ".. (tas.settings.trigger_mapStart == true and "#64FF64ENABLED" or "#FF6464DISABLED"), screenW/2-offsetX+170, screenH-200+18*2, 1)
 		tas.dxText("Recorded FPS: #FF6464"..tostring(tas.var.fps), screenW/2-offsetX+170, screenH-200+18*4, 1)
@@ -2098,6 +2594,8 @@ function tas.dxDebug()
 		tas.dxText("Playback Frame: #6464FF#".. tostring(tas.var.play_frame).." #FFFFFF| Time: #6464FF".. tostring(playback_runtime), screenW/2-offsetX+170, screenH-200+18*6, 1)
 		
 	end
+	
+	tas.windHints()
 	
 	tas.pathWay()
 	

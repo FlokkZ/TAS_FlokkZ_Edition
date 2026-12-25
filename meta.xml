@@ -1,5 +1,5 @@
 <meta>
-	<info name="TAS_FlokkZ_Edition" author="Original: chris1384 | Plus addon: FlokkZ &amp; Claude (AI)" version="1.1.1" type="script" description="Unofficial extended version of TAS - Recording Tool 1.4.5 by chris1384: places shades and guide lines under dummies in the map editor" />
+	<info name="TAS_FlokkZ_Edition" author="Original: chris1384 | Plus addon: FlokkZ &amp; Claude (AI)" version="1.2.0" type="script" description="Unofficial extended version of TAS - Recording Tool 1.4.5 by chris1384: winds the playback back and forward, places shades and guide lines under dummies in the map editor" />
 	<min_mta_version client="1.5.5-9.14060" server="1.5.5-9.14060" />
 
 	<script src="client.lua" type="client" cache="false" />
